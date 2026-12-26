@@ -1,40 +1,35 @@
-import asyncio
-import os
+import asyncio, json, os, urllib.request
 from fastapi import FastAPI
-import httpx
 
-BOT_TOKEN = os.getenv("BOT_TOKEN", "9020148302:AAHBT4VaWlbRhWohRLPT6sB1LV1HqNyJ_qI").strip()
+TOKEN = os.getenv("BOT_TOKEN", "9020148302:AAHBT4VaWlbRhWohRLPT6sB1LV1HqNyJ_qI").strip()
 CHAT_ID = os.getenv("CHAT_ID", "-1006035425498").strip()
-INTERVAL = int(os.getenv("INTERVAL", "30"))
-MESSAGE = os.getenv("MESSAGE", "Bot aktif.")
-
 app = FastAPI()
-task: asyncio.Task | None = None
 
+TEXTS = [
+    "anan1n", "amc1na", "si0n g1bi b0dozlama gireceğ1m", "anan1n am1na", "anan1n suratına",
+    "şamar1 bas4r", "dişler1ni avucuna döker1mxd", "anan1n kan1nı", "vamp1r dr4cula g1bi", "em3ceğim",
+    "anan1n am1na", "z1pkın il3", "at3ş ed3ceğim", "anan1n amc1na bas4r", "dön3r tekm3 at4cağımxd",
+]
 
-async def send_msg(text: str):
-    url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
-    async with httpx.AsyncClient(timeout=20) as client:
-        r = await client.post(url, json={"chat_id": CHAT_ID, "text": text})
-        print("TG_RESPONSE:", r.status_code, r.text, flush=True)
+def send(text):
+    req = urllib.request.Request(
+        f"https://api.telegram.org/bot{TOKEN}/sendMessage",
+        data=json.dumps({"chat_id": CHAT_ID, "text": text}).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(req, timeout=15) as r:
+        print("TG:", r.status, text, flush=True)
 
-
-async def loop_worker():
-    await send_msg(f"{MESSAGE} (başlatıldı)")
+async def worker():
     while True:
-        await asyncio.sleep(INTERVAL)
-        await send_msg(MESSAGE)
-
+        for t in TEXTS:
+            await asyncio.to_thread(send, t)
+            await asyncio.sleep(30)
 
 @app.on_event("startup")
-async def on_startup():
-    global task
-    if BOT_TOKEN and CHAT_ID:
-        task = asyncio.create_task(loop_worker())
-    else:
-        print("BOT_TOKEN veya CHAT_ID eksik", flush=True)
-
+async def startup():
+    asyncio.create_task(worker())
 
 @app.get("/")
-async def root():
-    return {"status": "ok", "chat_id": CHAT_ID}
+def root():
+    return {"ok": True, "count": len(TEXTS)}
